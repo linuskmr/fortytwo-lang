@@ -147,7 +147,7 @@ impl Emitter {
 			BinaryOperator::Less => "<",
 			BinaryOperator::Greater => ">",
 			BinaryOperator::Equal => "==",
-			BinaryOperator::NotEqual => "=/=",
+			BinaryOperator::NotEqual => "!=",
 		};
 		write!(self.writer, " {} ", operator)?;
 		self.expression(*binary_expression.rhs)?;
