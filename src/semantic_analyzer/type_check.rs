@@ -185,7 +185,6 @@ impl TypeChecker {
 			});
 		}
 
-		self.add_variable(var)?;
 		self.expression(&variable_assignment.value)?;
 		Ok(())
 	}
