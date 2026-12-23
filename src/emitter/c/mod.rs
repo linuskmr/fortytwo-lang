@@ -15,11 +15,13 @@ use crate::{
 /// Emits C code.
 pub struct Emitter {
 	writer: Box<dyn io::Write>,
+	/// Current indentation level, in tabs.
+	indent: usize,
 }
 
 impl super::Emitter for Emitter {
 	fn codegen(ast_nodes: impl Iterator<Item = ast::Node>, writer: Box<dyn io::Write>) -> io::Result<()> {
-		let mut this = Self { writer };
+		let mut this = Self { writer, indent: 0 };
 
 		// Prelude
 		writeln!(this.writer, "#include <stdio.h>\n#include <stdlib.h>")?;
@@ -55,36 +57,71 @@ impl Emitter {
 		write!(self.writer, "{}(", *function.prototype.name)?;
 
 		// Function arguments
-		for (i, arg) in function.prototype.args.into_iter().enumerate() {
-			if i != 0 {
-				write!(self.writer, ", ")?;
-			}
-			self.function_argument(arg)?;
-		}
+		self.comma_separated(function.prototype.args, Self::function_argument)?;
 		writeln!(self.writer, ") {{")?;
 
 		// Function body
-		for instruction in function.body {
-			self.instruction(instruction)?;
-		}
-		writeln!(self.writer)?;
+		self.block(function.body)?;
 		writeln!(self.writer, "}}")?;
 		Ok(())
 	}
 
 	fn struct_(&mut self, struct_: ast::Struct) -> io::Result<()> {
 		writeln!(self.writer, "typedef struct {{",)?;
+		self.indent += 1;
 		for field in struct_.fields {
+			self.indent()?;
 			self.data_type(field.data_type)?;
-			write!(self.writer, " {};", *field.name)?;
+			writeln!(self.writer, " {};", *field.name)?;
 		}
+		self.indent -= 1;
 		writeln!(self.writer, "}} {};", *struct_.name)?;
 		Ok(())
 	}
 
+	/// Writes the indentation for the current indentation level.
+	fn indent(&mut self) -> io::Result<()> {
+		for _ in 0..self.indent {
+			write!(self.writer, "\t")?;
+		}
+		Ok(())
+	}
+
+	/// Emits the instructions of a block, indented one level deeper than the surrounding code.
+	/// The caller emits the opening and closing braces.
+	fn block(&mut self, instructions: Vec<ast::Instruction>) -> io::Result<()> {
+		self.indent += 1;
+		for instruction in instructions {
+			self.instruction(instruction)?;
+		}
+		self.indent -= 1;
+		Ok(())
+	}
+
+	/// Emits `items` separated by `, `, using `emit` for each item.
+	fn comma_separated<T>(
+		&mut self,
+		items: impl IntoIterator<Item = T>,
+		mut emit: impl FnMut(&mut Self, T) -> io::Result<()>,
+	) -> io::Result<()> {
+		let mut items = items.into_iter();
+		if let Some(first) = items.next() {
+			emit(self, first)?;
+		}
+		for item in items {
+			write!(self.writer, ", ")?;
+			emit(self, item)?;
+		}
+		Ok(())
+	}
+
 	fn instruction(&mut self, instruction: ast::Instruction) -> io::Result<()> {
+		self.indent()?;
 		match instruction {
-			ast::Instruction::Expression(expression) => self.expression(expression),
+			ast::Instruction::Expression(expression) => {
+				self.expression(expression)?;
+				writeln!(self.writer, ";")
+			},
 			ast::Instruction::Statement(statement) => self.statement(statement),
 			ast::Instruction::IfElse(if_else) => self.if_else(*if_else),
 			ast::Instruction::WhileLoop(while_loop) => self.while_loop(*while_loop),
@@ -119,9 +156,7 @@ impl Emitter {
 
 	fn function_call(&mut self, function_call: ast::expression::FunctionCall) -> io::Result<()> {
 		write!(self.writer, "{}(", *function_call.name)?;
-		for param in function_call.params {
-			self.expression(param)?;
-		}
+		self.comma_separated(function_call.params, Self::expression)?;
 		write!(self.writer, ")")?;
 		Ok(())
 	}
@@ -162,19 +197,17 @@ impl Emitter {
 		write!(self.writer, "if (")?;
 		self.expression(if_else.condition)?;
 		writeln!(self.writer, ") {{")?;
-		for instruction in if_else.if_true {
-			self.instruction(instruction)?;
-		}
-		writeln!(self.writer, "}}")?;
+		self.block(if_else.if_true)?;
+		self.indent()?;
 
 		// else block, optional
 		if if_else.if_false.is_empty() {
+			writeln!(self.writer, "}}")?;
 			return Ok(());
 		}
-		writeln!(self.writer, "else {{")?;
-		for instruction in if_else.if_false {
-			self.instruction(instruction)?;
-		}
+		writeln!(self.writer, "}} else {{")?;
+		self.block(if_else.if_false)?;
+		self.indent()?;
 		writeln!(self.writer, "}}")?;
 
 		Ok(())
@@ -184,9 +217,8 @@ impl Emitter {
 		write!(self.writer, "while (")?;
 		self.expression(while_loop.condition)?;
 		writeln!(self.writer, ") {{")?;
-		for instruction in while_loop.body {
-			self.instruction(instruction)?;
-		}
+		self.block(while_loop.body)?;
+		self.indent()?;
 		writeln!(self.writer, "}}")?;
 		Ok(())
 	}
