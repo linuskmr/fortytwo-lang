@@ -140,6 +140,9 @@ fn print_error(err: anyhow::Error) {
 			semantic_analyzer::Error::UndefinedFunctionCall { function_call } => {
 				message += &format!("{}\n{}", err, highlight_position_range(&function_call.name.position))
 			},
+			semantic_analyzer::Error::NoValue { expression } => {
+				message += &format!("{}\n{}", err, highlight_position_range(&expression.source_position()))
+			},
 			semantic_analyzer::Error::ArgumentCountMismatch { function_call, .. } => {
 				// TODO: Highlight position of `function_call.args` instead of `function_call.name.position`
 				message += &format!("{}\n{}", err, highlight_position_range(&function_call.name.position))

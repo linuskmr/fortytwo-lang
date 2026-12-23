@@ -92,7 +92,7 @@ impl TypeChecker {
 				self.infer_binary_expression_type(binary_expression).map(|_expression_type| ())
 			},
 			ast::Expression::FunctionCall(function_call) => {
-				self.infer_function_call_return_type(function_call).map(|return_type| ())
+				self.infer_function_call_return_type(function_call).map(|_return_type| ())
 			},
 			ast::Expression::Number(_) => Ok(()),
 			ast::Expression::Variable(_) => Ok(()),
@@ -238,7 +238,10 @@ impl TypeChecker {
 	pub fn infer_expression_type(&self, expression: &Expression) -> Result<DataType, Error> {
 		match expression {
 			Expression::BinaryExpression(binary_expression) => self.infer_binary_expression_type(binary_expression),
-			Expression::FunctionCall(function_call) => self.infer_function_call_return_type(function_call),
+			Expression::FunctionCall(function_call) => self
+				.infer_function_call_return_type(function_call)?
+				// The function call is used as a value here, so the function must return one.
+				.ok_or_else(|| Error::NoValue { expression: expression.clone() }),
 			Expression::Number(number) => Self::number_type_inference(number),
 			Expression::Variable(variable) => {
 				// Here, a variables is used inside an expression. This is not about a variable declaration.
@@ -272,7 +275,9 @@ impl TypeChecker {
 
 	/// Looks up the return type of the function and thereby checks that the types of the parameters supplied in the `function_call`
 	/// match the types of the arguments of the defined function in the [symbol table](Self::symbol_table).
-	fn infer_function_call_return_type(&self, function_call: &FunctionCall) -> Result<DataType, Error> {
+	///
+	/// Returns `None` if the function has no return value.
+	fn infer_function_call_return_type(&self, function_call: &FunctionCall) -> Result<Option<DataType>, Error> {
 		// Get function definition
 		let function_definition = self.symbol_table.functions.get(&function_call.name.value);
 		let Some(function_definition) = function_definition else {
@@ -304,8 +309,7 @@ impl TypeChecker {
 		Ok(function_definition
 			.return_type
 			.as_ref()
-			.map(|return_type| return_type.value.clone())
-			.expect("Function without return value not supported yet"))
+			.map(|return_type| return_type.value.clone()))
 	}
 
 	/// Infers the type of a number expression.
