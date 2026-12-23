@@ -22,6 +22,14 @@ To get the documentation of the fortytwo-lang sourcecode, run the following [on 
 cargo doc --document-private-items --open
 ```
 
+## Design decisions
+
+### Functions without a return value
+
+A function without a return type (e.g. `def f(x: int) { ... }`) is compiled to a C `void` function. Calling it is allowed only as a statement; using its result as a value is a `NoValue` error.
+
+"No return value" is not a data type of its own: the type checker represents it as `Option<DataType>` (`None`), rather than as a `DataType::Unit`/`Void` variant. A proper type would allow it to be the type of a variable, function parameter, struct field or pointer, and to appear in expressions like `f() + f()`. Each of these would need to be rejected separately (or given a meaning), since none of them can be emitted as valid C.
+
 ## Reserved keywords
 
 You may don't use these for variable names as they could get keywords in the future.

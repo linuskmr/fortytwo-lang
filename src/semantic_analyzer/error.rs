@@ -1,7 +1,7 @@
 use std::{ops::Deref, sync::Arc};
 
 use crate::{
-	ast::{expression::FunctionCall, statement::DataType},
+	ast::{expression::FunctionCall, statement::DataType, Expression},
 	semantic_analyzer::variable::Variable,
 	source::{PositionContainer, SourcePositionRange},
 };
@@ -22,4 +22,7 @@ pub enum Error {
 
 	#[error("{}: ArgumentCountMismatch: Function `{}(...)` expects {expected} arguments but {actual} parameters provided", function_call.name.position, function_call.name.value)]
 	ArgumentCountMismatch { expected: usize, actual: usize, function_call: FunctionCall },
+
+	#[error("{}: NoValue: Expression has no value, but is used as a value.", expression.source_position())]
+	NoValue { expression: Expression },
 }
