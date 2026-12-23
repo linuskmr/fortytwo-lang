@@ -16,6 +16,7 @@ pub enum Expression {
 	BinaryExpression(BinaryExpression),
 	FunctionCall(FunctionCall),
 	Number(Number),
+	Text(PositionContainer<String>),
 	Variable(PositionContainer<String>),
 }
 
@@ -25,6 +26,7 @@ impl Expression {
 			Expression::BinaryExpression(binary_expression) => binary_expression.source_position(),
 			Expression::FunctionCall(function_call) => function_call.source_position(),
 			Expression::Number(number) => number.position.clone(),
+			Expression::Text(text) => text.position.clone(),
 			Expression::Variable(variable) => variable.position.clone(),
 		}
 	}

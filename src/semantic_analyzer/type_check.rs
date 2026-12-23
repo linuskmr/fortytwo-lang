@@ -95,6 +95,7 @@ impl TypeChecker {
 				self.infer_function_call_return_type(function_call).map(|_return_type| ())
 			},
 			ast::Expression::Number(_) => Ok(()),
+			ast::Expression::Text(_) => Ok(()),
 			ast::Expression::Variable(_) => Ok(()),
 		}
 	}
@@ -243,6 +244,7 @@ impl TypeChecker {
 				// The function call is used as a value here, so the function must return one.
 				.ok_or_else(|| Error::NoValue { expression: expression.clone() }),
 			Expression::Number(number) => Self::number_type_inference(number),
+			Expression::Text(_) => Ok(DataType::Basic(BasicDataType::Text)),
 			Expression::Variable(variable) => {
 				// Here, a variables is used inside an expression. This is not about a variable declaration.
 				self.infer_variable_type(variable)

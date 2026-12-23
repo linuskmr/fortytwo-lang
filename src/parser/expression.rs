@@ -17,8 +17,18 @@ pub(crate) fn parse_primary_expression(tokens: &mut Peekable<impl Iterator<Item 
 		Some(Token { value: TokenKind::Identifier(_), .. }) => Ok(parse_identifier_expression(tokens)?),
 		Some(Token { value: TokenKind::Float(_), .. }) => Ok(ast::Expression::Number(parse_float(tokens)?)),
 		Some(Token { value: TokenKind::Int(_), .. }) => Ok(ast::Expression::Number(parse_int(tokens)?)),
+		Some(Token { value: TokenKind::Text(_), .. }) => Ok(ast::Expression::Text(parse_text(tokens)?)),
 		Some(Token { value: TokenKind::OpeningParentheses, .. }) => Ok(parse_parentheses(tokens)?),
-		other => Err(Error::IllegalToken { token: other.cloned(), context: "expression" }),
+		other => Err(Error {
+			expected: vec![
+				TokenKind::Identifier(String::new()),
+				TokenKind::Float(0.0),
+				TokenKind::Int(0),
+				TokenKind::Text(String::new()),
+				TokenKind::OpeningParentheses,
+			],
+			found: other.cloned(),
+		}),
 	}
 }
 
@@ -30,7 +40,7 @@ pub fn parse_float(tokens: &mut Peekable<impl Iterator<Item = Token>>) -> Result
 		Some(Token { value: TokenKind::Int(int), position }) => {
 			Ok(PositionContainer::new(NumberKind::Int(int), position))
 		},
-		other => Err(Error::ExpectedToken { expected: TokenKind::Float(0.0), found: other }),
+		other => Err(Error { expected: vec![TokenKind::Float(0.0), TokenKind::Int(0)], found: other }),
 	}
 }
 
@@ -39,7 +49,14 @@ pub fn parse_int(tokens: &mut Peekable<impl Iterator<Item = Token>>) -> Result<P
 		Some(Token { value: TokenKind::Int(int), position }) => {
 			Ok(PositionContainer::new(NumberKind::Int(int), position))
 		},
-		other => Err(Error::ExpectedToken { expected: TokenKind::Int(0), found: other }),
+		other => Err(Error { expected: vec![TokenKind::Int(0)], found: other }),
+	}
+}
+
+pub fn parse_text(tokens: &mut Peekable<impl Iterator<Item = Token>>) -> Result<PositionContainer<String>> {
+	match tokens.next() {
+		Some(Token { value: TokenKind::Text(text), position }) => Ok(PositionContainer::new(text, position)),
+		other => Err(Error { expected: vec![TokenKind::Text(String::new())], found: other }),
 	}
 }
 
