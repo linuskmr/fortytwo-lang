@@ -52,6 +52,7 @@ pub trait Visitor {
 			}
 			ast::Expression::FunctionCall(function_call) => self.function_call(function_call),
 			ast::Expression::Number(number) => self.number(number),
+			ast::Expression::Text(text) => self.text(text),
 			ast::Expression::Variable(variable) => self.variable(variable),
 		}
 	}
@@ -168,6 +169,10 @@ pub trait Visitor {
 	}
 
 	fn number(&mut self, number: ast::expression::Number) -> Result<(), Self::Err> {
+		Ok(())
+	}
+
+	fn text(&mut self, text: PositionContainer<String>) -> Result<(), Self::Err> {
 		Ok(())
 	}
 

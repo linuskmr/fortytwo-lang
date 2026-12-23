@@ -73,8 +73,8 @@ where
 				Ok(Token::new(TokenKind::Comment((*comment).clone()), comment.position))
 			},
 			symbol if *symbol == '"' => {
-				let string = self.read_string_literal();
-				Ok(Token::new(TokenKind::StringLiteral(string.value), string.position))
+				let text = self.read_text_literal();
+				Ok(Token::new(TokenKind::Text(text.value), text.position))
 			},
 			/*symbol if symbol == '\n' => {
 				// Consume newline
@@ -94,8 +94,8 @@ where
 		Some(token)
 	}
 
-	/// Reads a string literal, i.e. something enclosed by `"`, while also taking care of escaping.
-	fn read_string_literal(&mut self) -> PositionContainer<String> {
+	/// Reads a text literal, i.e. something enclosed by `"`, while also taking care of escaping.
+	fn read_text_literal(&mut self) -> PositionContainer<String> {
 		// Discard starting quotes
 		let starting_quotes = self.symbols.next().unwrap();
 		assert_eq!(starting_quotes.value, '"');
@@ -103,17 +103,15 @@ where
 		let mut position = starting_quotes.position.clone();
 		let mut string = String::new();
 
-		while let Some(mut symbol) = self.symbols.peek().cloned() {
-			if *symbol == '"' {
-				break
-			}
+		while let Some(mut symbol) = self.symbols.next() {
+			// Checked before unescaping, so that an escaped quote does not end the text literal
+			let is_closing_quotes = *symbol == '"';
 
 			// Escaping
 			if *symbol == '\\' {
 				// Read next escaped character
-				self.symbols.next();
-				symbol = match self.symbols.peek() {
-					Some(symbol) => symbol.clone(),
+				symbol = match self.symbols.next() {
+					Some(symbol) => symbol,
 					None => break
 				};
 
@@ -124,9 +122,11 @@ where
 				}
 			}
 
-			string.push(*symbol);
 			position.position.end = symbol.position.position.end;
-			self.symbols.next();
+			if is_closing_quotes {
+				break
+			}
+			string.push(*symbol);
 		}
 		PositionContainer::new(string, position)
 	}

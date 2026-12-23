@@ -6,7 +6,7 @@ use anyhow::Context;
 use fortytwolang::{
 	emitter::{self, Emitter},
 	lexer::{self},
-	parser::{self, Error},
+	parser::{self},
 	semantic_analyzer::{self},
 	source::SourcePositionRange,
 };
@@ -108,22 +108,11 @@ fn print_error(err: anyhow::Error) {
 		}
 	} else if let Some(err) = err.downcast_ref::<parser::Error>() {
 		message += "ParserError\n";
-		match err {
-			Error::ExpectedToken { found, .. } => {
-				message += &format!(
-					"{}\n{}",
-					err,
-					found.as_ref().map(|found| { highlight_position_range(&found.position) }).unwrap_or_default()
-				);
-			},
-			Error::IllegalToken { token, .. } => {
-				message += &format!(
-					"{}\n{}",
-					err,
-					token.as_ref().map(|found| { highlight_position_range(&found.position) }).unwrap_or_default()
-				);
-			},
-		}
+		message += &format!(
+			"{}\n{}",
+			err,
+			err.found.as_ref().map(|found| highlight_position_range(&found.position)).unwrap_or_default()
+		);
 	} else if let Some(err) = err.downcast_ref::<semantic_analyzer::Error>() {
 		message += "SemanticError\n";
 		match err {

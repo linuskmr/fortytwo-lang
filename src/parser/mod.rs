@@ -52,7 +52,10 @@ fn parse_top_level_node(tokens: &mut Peekable<impl Iterator<Item = Token>>) -> O
 			tokens.next();
 			parse_top_level_node(tokens)
 		},
-		_ => Some(Err(Error::IllegalToken { token: Some(tokens.next()?), context: "top level node" })),
+		_ => Some(Err(Error {
+			expected: vec![TokenKind::Def, TokenKind::Extern, TokenKind::Struct, TokenKind::Comment(String::new())],
+			found: Some(tokens.next()?),
+		})),
 	}
 }
 

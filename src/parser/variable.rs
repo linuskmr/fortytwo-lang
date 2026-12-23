@@ -44,6 +44,9 @@ pub(crate) fn parse_data_type(
 				},
 			}
 		},
-		other => Err(Error::ExpectedToken { expected: TokenKind::Identifier(String::new()), found: other }),
+		other => Err(Error {
+			expected: vec![TokenKind::Pointer, TokenKind::Identifier(String::new())],
+			found: other,
+		}),
 	}
 }

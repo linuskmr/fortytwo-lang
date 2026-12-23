@@ -82,6 +82,7 @@ impl Emitter {
 			Expression::BinaryExpression(binary_expression) => self.binary_expression(binary_expression),
 			Expression::FunctionCall(function_call) => self.function_call(function_call),
 			Expression::Number(number) => self.number(number),
+			Expression::Text(text) => self.text(text),
 			Expression::Variable(variable) => self.variable(variable),
 		}
 	}
@@ -195,6 +196,7 @@ impl Emitter {
 		match basic_data_type {
 			BasicDataType::Int => write!(self.writer, "int"),
 			BasicDataType::Float => write!(self.writer, "float"),
+			BasicDataType::Text => write!(self.writer, "text"),
 		}
 	}
 
@@ -213,6 +215,21 @@ impl Emitter {
 			ast::expression::NumberKind::Float(float) => write!(self.writer, "{}", float)?,
 		}
 		Ok(())
+	}
+
+	/// Emits a text literal, escaping characters the same way the lexer unescapes them.
+	fn text(&mut self, text: PositionContainer<String>) -> io::Result<()> {
+		write!(self.writer, "\"")?;
+		for symbol in text.value.chars() {
+			match symbol {
+				'"' => write!(self.writer, "\\\"")?,
+				'\\' => write!(self.writer, "\\\\")?,
+				'\n' => write!(self.writer, "\\n")?,
+				'\r' => write!(self.writer, "\\r")?,
+				symbol => write!(self.writer, "{}", symbol)?,
+			}
+		}
+		write!(self.writer, "\"")
 	}
 
 	fn variable(&mut self, variable: ast::expression::Variable) -> io::Result<()> {

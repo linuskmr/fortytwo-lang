@@ -7,7 +7,7 @@ use crate::{
 	parser::{
 		block::parse_block,
 		expression,
-		expression::{parse_float, parse_int, parse_parentheses},
+		expression::{parse_float, parse_int, parse_parentheses, parse_text},
 		function::parse_function_call,
 		helper,
 		variable::parse_variable_declaration,
@@ -25,6 +25,9 @@ pub fn parse_instruction(tokens: &mut Peekable<impl Iterator<Item = Token>>) -> 
 		Some(Token { value: TokenKind::Int(_), .. }) => {
 			Ok(ast::Instruction::Expression(ast::Expression::Number(parse_int(tokens)?)))
 		},
+		Some(Token { value: TokenKind::Text(_), .. }) => {
+			Ok(ast::Instruction::Expression(ast::Expression::Text(parse_text(tokens)?)))
+		},
 		Some(Token { value: TokenKind::OpeningParentheses, .. }) => {
 			Ok(ast::Instruction::Expression(parse_parentheses(tokens)?))
 		},
@@ -39,7 +42,20 @@ pub fn parse_instruction(tokens: &mut Peekable<impl Iterator<Item = Token>>) -> 
 			tokens.next(); // Consume the TokenKind::Return
 			Ok(ast::Instruction::Statement(Statement::Return(expression::parse_binary_expression(tokens)?)))
 		},
-		other => Err(Error::IllegalToken { token: other.cloned(), context: "instruction" }),
+		other => Err(Error {
+			expected: vec![
+				TokenKind::Identifier(String::new()),
+				TokenKind::Float(0.0),
+				TokenKind::Int(0),
+				TokenKind::Text(String::new()),
+				TokenKind::OpeningParentheses,
+				TokenKind::If,
+				TokenKind::While,
+				TokenKind::Var,
+				TokenKind::Return,
+			],
+			found: other.cloned(),
+		}),
 	}
 }
 

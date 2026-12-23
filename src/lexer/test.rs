@@ -4,11 +4,20 @@ use crate::source::Source;
 use crate::token::Token;
 
 
-/// Tests that the lexer can read a string literal containing escaped quotes.
+/// Tests that the lexer can read a text literal containing escaped quotes.
 #[test]
-fn test_read_string_literal() {
+fn test_read_text_literal() {
     let tokens = lexer(r#""hello \"name\"!""#);
-    assert_eq!(tokens[0].value, TokenKind::StringLiteral(r#"hello "name"!"#.to_owned()));
+    assert_eq!(tokens[0].value, TokenKind::Text(r#"hello "name"!"#.to_owned()));
+}
+
+/// Tests that the lexer consumes the closing quotes of a text literal, so the following token is read correctly.
+#[test]
+fn test_read_text_literal_followed_by_token() {
+    let tokens = lexer(r#""hello" world"#);
+    assert_eq!(tokens.len(), 2);
+    assert_eq!(tokens[0].value, TokenKind::Text("hello".to_owned()));
+    assert_eq!(tokens[1].value, TokenKind::Identifier("world".to_owned()));
 }
 
 /// Tests that the lexer can read an identifier.
