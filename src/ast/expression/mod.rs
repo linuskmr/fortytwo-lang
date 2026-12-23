@@ -23,7 +23,7 @@ impl Expression {
 	pub fn source_position(&self) -> SourcePositionRange {
 		match self {
 			Expression::BinaryExpression(binary_expression) => binary_expression.source_position(),
-			Expression::FunctionCall(function_call) => function_call.name.position.clone(),
+			Expression::FunctionCall(function_call) => function_call.source_position(),
 			Expression::Number(number) => number.position.clone(),
 			Expression::Variable(variable) => variable.position.clone(),
 		}
