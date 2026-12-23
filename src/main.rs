@@ -77,12 +77,11 @@ fn compile(path: &Path) -> anyhow::Result<()> {
 fn run(path: &Path) -> anyhow::Result<()> {
 	compile(path)?;
 
-	let executable = format!("./{}", Path::new(&path).with_extension("").to_string_lossy());
-	let executing_err = process::Command::new(&executable)
-		.stdin(process::Stdio::piped())
-		.stderr(process::Stdio::piped())
-		.stdout(process::Stdio::piped())
-		.exec();
+	// Prefix relative paths with `./` so that the executable is not looked up in `$PATH`. Joining an absolute path
+	// onto `.` yields the absolute path unchanged.
+	let executable = Path::new(".").join(path.with_extension(""));
+	// `exec` replaces this process, so the program inherits stdin, stdout and stderr.
+	let executing_err = process::Command::new(&executable).exec();
 	Result::Err(executing_err) // anyhow.context expects a Result
 		.context("Running executable")
 }
