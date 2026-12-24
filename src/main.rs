@@ -52,8 +52,14 @@ fn format(path: &Path) -> anyhow::Result<()> {
 fn compile(path: &Path) -> anyhow::Result<()> {
 	let ast_nodes = fortytwolang::compiler_pipeline(path)?;
 
-	// Compile to c code
-	let c_code_output_path = Path::new(&path).with_extension("c");
+	// Compile to c code. The .c file is an intermediate, so it goes to the temp dir instead of next to the source. The
+	// process id keeps parallel compilations of files with the same name apart.
+	let c_code_file_name = format!(
+		"fortytwolang-{}-{}.c",
+		process::id(),
+		path.file_stem().context("Source path has no file name")?.to_string_lossy()
+	);
+	let c_code_output_path = std::env::temp_dir().join(c_code_file_name);
 	let c_code_output_file =
 		File::create(&c_code_output_path).context(format!("Creating output .c file `{:?}`", c_code_output_path))?;
 
@@ -65,9 +71,13 @@ fn compile(path: &Path) -> anyhow::Result<()> {
 		.args([c_code_output_path.to_string_lossy().as_ref(), "-o", executable_output_path.to_string_lossy().as_ref()])
 		.output()
 		.context("Invoking C compiler")?;
-	if !c_compile.status.success() {
+	if c_compile.status.success() {
+		// Keep the .c file only if the C compiler failed, so that it can be inspected
+		let _ = std::fs::remove_file(&c_code_output_path);
+	} else {
 		io::stdout().write_all(&c_compile.stdout).unwrap();
 		io::stderr().write_all(&c_compile.stderr).unwrap();
+		eprintln!("Generated C code: {}", c_code_output_path.display());
 	}
 
 	Ok(())
