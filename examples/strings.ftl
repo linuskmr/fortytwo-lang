@@ -1,6 +1,10 @@
 # Prints strings: a literal, a variable and a function parameter, with escaped characters
 #
 # Run this file using: cargo run -- run examples/strings.ftl
+#@expect:stdout=Hello, "FortyTwo"!
+#@expect:stdout=C:\ftl\examples
+#@expect:stdout="two
+#@expect:stdout=lines"
 
 
 # 'Import' the puts function from the C standard library. It prints a string followed by a newline.
