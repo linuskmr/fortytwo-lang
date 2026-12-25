@@ -1,9 +1,9 @@
 //! Command line interface to the fortytwo-lang compiler.
 
-use std::{fs::File, io, io::Write, os::unix::process::CommandExt, path::Path, process};
+use std::{io, path::Path, process};
 
-use anyhow::Context;
 use fortytwolang::{
+	compiler::Compiler,
 	emitter::{self, Emitter},
 	lexer::{self},
 	parser::{self},
@@ -27,10 +27,28 @@ fn main() {
 
 	let args = <cli::Args as clap::Parser>::parse();
 
+	use cli::{Backend, Command, CompileOptions};
 	let result = match args.command {
-		cli::Command::Compile { file: path } => compile(&path),
-		cli::Command::Run { file: path } => run(&path),
-		cli::Command::Fmt { file: path } => format(&path),
+		Command::Compile { file: path, options: CompileOptions { backend: Backend::C, debug } } => {
+			emitter::C::compile(&path, debug).map(drop)
+		},
+		Command::Run { file: path, options: CompileOptions { backend: Backend::C, debug } } => {
+			emitter::C::run(&path, debug)
+		},
+		#[cfg(feature = "llvm")]
+		Command::Compile { file: path, options: CompileOptions { backend: Backend::Llvm, debug } } => {
+			emitter::LlvmIr::compile(&path, debug).map(drop)
+		},
+		#[cfg(feature = "llvm")]
+		Command::Run { file: path, options: CompileOptions { backend: Backend::Llvm, debug } } => {
+			emitter::LlvmIr::run(&path, debug)
+		},
+		#[cfg(not(feature = "llvm"))]
+		Command::Compile { options: CompileOptions { backend: Backend::Llvm, .. }, .. }
+		| Command::Run { options: CompileOptions { backend: Backend::Llvm, .. }, .. } => Err(anyhow::anyhow!(
+			"The LLVM backend is not available: fortytwolang was built without the `llvm` feature"
+		)),
+		Command::Fmt { file: path } => format(&path),
 	};
 
 	if let Err(err) = result {
@@ -42,58 +60,10 @@ fn main() {
 
 /// Formats FTL source code using the FTL emitter.
 fn format(path: &Path) -> anyhow::Result<()> {
-	let ast_nodes = fortytwolang::compiler_pipeline(path)?;
+	let ast_nodes = emitter::Ftl::frontend(path)?;
 
-	emitter::Ftl::codegen(ast_nodes.into_iter(), Box::new(io::stdout()))?;
+	emitter::Ftl::codegen(ast_nodes.into_iter(), Box::new(io::stdout()), false)?;
 	Ok(())
-}
-
-/// Compiles FTL source code to a C executable.
-fn compile(path: &Path) -> anyhow::Result<()> {
-	let ast_nodes = fortytwolang::compiler_pipeline(path)?;
-
-	// Compile to c code. The .c file is an intermediate, so it goes to the temp dir instead of next to the source. The
-	// process id keeps parallel compilations of files with the same name apart.
-	let c_code_file_name = format!(
-		"fortytwolang-{}-{}.c",
-		process::id(),
-		path.file_stem().context("Source path has no file name")?.to_string_lossy()
-	);
-	let c_code_output_path = std::env::temp_dir().join(c_code_file_name);
-	let c_code_output_file =
-		File::create(&c_code_output_path).context(format!("Creating output .c file `{:?}`", c_code_output_path))?;
-
-	emitter::C::codegen(ast_nodes.into_iter(), Box::new(c_code_output_file))?;
-
-	// Compile to executable
-	let executable_output_path = Path::new(&path).with_extension("");
-	let c_compile = process::Command::new("cc")
-		.args([c_code_output_path.to_string_lossy().as_ref(), "-o", executable_output_path.to_string_lossy().as_ref()])
-		.output()
-		.context("Invoking C compiler")?;
-	if c_compile.status.success() {
-		// Keep the .c file only if the C compiler failed, so that it can be inspected
-		let _ = std::fs::remove_file(&c_code_output_path);
-	} else {
-		io::stdout().write_all(&c_compile.stdout).unwrap();
-		io::stderr().write_all(&c_compile.stderr).unwrap();
-		eprintln!("Generated C code: {}", c_code_output_path.display());
-	}
-
-	Ok(())
-}
-
-/// Compiles and runs the executable.
-fn run(path: &Path) -> anyhow::Result<()> {
-	compile(path)?;
-
-	// Prefix relative paths with `./` so that the executable is not looked up in `$PATH`. Joining an absolute path
-	// onto `.` yields the absolute path unchanged.
-	let executable = Path::new(".").join(path.with_extension(""));
-	// `exec` replaces this process, so the program inherits stdin, stdout and stderr.
-	let executing_err = process::Command::new(&executable).exec();
-	Result::Err(executing_err) // anyhow.context expects a Result
-		.context("Running executable")
 }
 
 fn print_error(err: anyhow::Error) {

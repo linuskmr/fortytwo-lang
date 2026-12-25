@@ -9,8 +9,21 @@ authors = ["linuskmr <linuskmr.dev@gmail.com>"]
 [dependencies]
 anyhow = "1.0.95"
 clap = { version = "4.5.23", features = ["derive"] }
+inkwell = { version = "0.11.0", features = ["llvm21-1"], optional = true }
 thiserror = "2.0.9"
 tracing = "0.1.41"
 tracing-subscriber = { version = "0.3.19", features = ["env-filter"] }
 tracing-tree = "0.4.0"
 try_match = "0.4.2"
+
+[features]
+# LLVM emitter (`src/emitter/llvm`). Needs the LLVM 21 development files (`llvm-config`) to build.
+llvm = ["dep:inkwell"]
+
+[dev-dependencies]
+libtest-mimic = "0.8.2"
+
+# Runs every program in `examples/` as its own test, see `tests/examples.rs`
+[[test]]
+name = "examples"
+harness = false
