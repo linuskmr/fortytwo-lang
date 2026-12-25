@@ -17,13 +17,28 @@ use crate::{
 /// This is mainly used to format existing FTL code.
 pub struct Emitter {
 	writer: Box<dyn io::Write>,
+	/// Current indentation level, in tabs.
+	indent: usize,
 }
 
 impl super::Emitter for Emitter {
-	fn codegen(ast_nodes: impl Iterator<Item = ast::Node>, writer: Box<dyn io::Write>) -> io::Result<()> {
-		let mut this = Self { writer };
+	const FILE_EXTENSION: &'static str = "ftl";
+
+	fn codegen(
+		ast_nodes: impl Iterator<Item = ast::Node>,
+		writer: Box<dyn io::Write>,
+		_debug: bool,
+	) -> io::Result<()> {
+		let mut this = Self { writer, indent: 0 };
+		let mut previous_was_extern = None;
 		for ast_node in ast_nodes {
+			let is_extern = matches!(ast_node, ast::Node::FunctionPrototype(_));
+			// Separate top-level items by an empty line, but keep consecutive extern declarations together
+			if previous_was_extern.is_some_and(|previous_was_extern| !(previous_was_extern && is_extern)) {
+				writeln!(this.writer)?;
+			}
 			this.ast_node(ast_node)?;
+			previous_was_extern = Some(is_extern);
 		}
 		Ok(())
 	}
@@ -33,44 +48,89 @@ impl super::Emitter for Emitter {
 impl Emitter {
 	fn ast_node(&mut self, node: ast::Node) -> io::Result<()> {
 		match node {
+			ast::Node::FunctionPrototype(prototype) => self.extern_function(prototype),
 			ast::Node::Function(function) => self.function(function),
 			ast::Node::Struct(struct_) => self.struct_(struct_),
-			_ => todo!(),
 		}
+	}
+
+	/// Emits an external function declaration, e.g. `extern exit(status: int): int`.
+	fn extern_function(&mut self, prototype: ast::FunctionPrototype) -> io::Result<()> {
+		write!(self.writer, "extern ")?;
+		self.function_prototype(prototype)?;
+		writeln!(self.writer)
+	}
+
+	/// Emits the name, argument list and return type of a function, e.g. `add(a: int, b: int): int`. The return type
+	/// is left out if the function has none.
+	fn function_prototype(&mut self, prototype: ast::FunctionPrototype) -> io::Result<()> {
+		write!(self.writer, "{}(", *prototype.name)?;
+		for (i, arg) in prototype.args.into_iter().enumerate() {
+			if i > 0 {
+				write!(self.writer, ", ")?;
+			}
+			self.function_argument(arg)?;
+		}
+		write!(self.writer, ")")?;
+		if let Some(return_type) = prototype.return_type {
+			write!(self.writer, ": ")?;
+			self.data_type(return_type)?;
+		}
+		Ok(())
 	}
 
 	fn function(&mut self, function: ast::FunctionDefinition) -> io::Result<()> {
 		// Function header
-		write!(self.writer, "function {}(", *function.prototype.name)?;
-		for arg in function.prototype.args {
-			self.function_argument(arg)?;
-			write!(self.writer, ", ")?; // TODO: Remove trailing comma
-		}
-		writeln!(self.writer, ") {{")?;
+		write!(self.writer, "def ")?;
+		self.function_prototype(function.prototype)?;
+		writeln!(self.writer, " {{")?;
 
 		// Function body
-		for instruction in function.body {
-			self.instruction(instruction)?;
-		}
-		writeln!(self.writer)?;
+		self.block(function.body)?;
 		writeln!(self.writer, "}}")?;
 		Ok(())
 	}
 
 	fn struct_(&mut self, struct_: ast::Struct) -> io::Result<()> {
 		writeln!(self.writer, "struct {} {{", *struct_.name)?;
+		self.indent += 1;
 		for field in struct_.fields {
+			self.indent()?;
 			write!(self.writer, "{}: ", *field.name)?;
 			self.data_type(field.data_type)?;
 			writeln!(self.writer, ", ")?; // TODO: Remove trailing comma
 		}
+		self.indent -= 1;
 		writeln!(self.writer, "}}")?;
 		Ok(())
 	}
 
+	/// Writes the indentation for the current indentation level.
+	fn indent(&mut self) -> io::Result<()> {
+		for _ in 0..self.indent {
+			write!(self.writer, "\t")?;
+		}
+		Ok(())
+	}
+
+	/// Emits the instructions of a block, indented one level deeper than the surrounding code.
+	/// The caller emits the opening and closing braces.
+	fn block(&mut self, instructions: Vec<ast::Instruction>) -> io::Result<()> {
+		self.indent += 1;
+		for instruction in instructions {
+			self.instruction(instruction)?;
+		}
+		self.indent -= 1;
+		Ok(())
+	}
+
 	fn instruction(&mut self, instruction: ast::Instruction) -> io::Result<()> {
+		self.indent()?;
 		match instruction {
-			ast::Instruction::Expression(expression) => self.expression(expression),
+			ast::Instruction::Expression(expression) => {
+				self.expression(expression)?;
+				writeln!(self.writer)
+			},
 			ast::Instruction::Statement(statement) => self.statement(statement),
 			ast::Instruction::IfElse(if_else) => self.if_else(*if_else),
 			ast::Instruction::WhileLoop(while_loop) => self.while_loop(*while_loop),
@@ -109,7 +169,7 @@ impl Emitter {
 		for param in function_call.params {
 			self.expression(param)?;
 		}
-		writeln!(self.writer, ")")?;
+		write!(self.writer, ")")?;
 		Ok(())
 	}
 
@@ -149,19 +209,18 @@ impl Emitter {
 		write!(self.writer, "if (")?;
 		self.expression(if_else.condition)?;
 		writeln!(self.writer, ") {{")?;
-		for instruction in if_else.if_true {
-			self.instruction(instruction)?;
-		}
+		self.block(if_else.if_true)?;
+		self.indent()?;
 		writeln!(self.writer, "}}")?;
 
 		// else block, optional
 		if if_else.if_false.is_empty() {
 			return Ok(());
 		}
+		self.indent()?;
 		writeln!(self.writer, "else {{")?;
-		for instruction in if_else.if_false {
-			self.instruction(instruction)?;
-		}
+		self.block(if_else.if_false)?;
+		self.indent()?;
 		writeln!(self.writer, "}}")?;
 
 		Ok(())
@@ -171,9 +230,8 @@ impl Emitter {
 		write!(self.writer, "while (")?;
 		self.expression(while_loop.condition)?;
 		writeln!(self.writer, ") {{")?;
-		for instruction in while_loop.body {
-			self.instruction(instruction)?;
-		}
+		self.block(while_loop.body)?;
+		self.indent()?;
 		writeln!(self.writer, "}}")?;
 		Ok(())
 	}
