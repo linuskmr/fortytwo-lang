@@ -1,0 +1,50 @@
+name: Deploy Cargo Docs
+
+on:
+  push:
+    branches: ["main"] # Change to "master" if needed
+  workflow_dispatch:   # Allows manual runs from the Actions tab
+
+# Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Allow only one concurrent deployment
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Generate Cargo docs
+        run: |
+          cargo doc --no-deps --all-features
+          # Optional: redirect the root URL to your crate's docs
+          # Replace `my_crate` with your crate's name (use underscores, not hyphens)
+          echo '<meta http-equiv="refresh" content="0; url=fortytwolang/">' > target/doc/index.html
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: target/doc
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
