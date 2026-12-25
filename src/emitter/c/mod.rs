@@ -20,7 +20,13 @@ pub struct Emitter {
 }
 
 impl super::Emitter for Emitter {
-	fn codegen(ast_nodes: impl Iterator<Item = ast::Node>, writer: Box<dyn io::Write>) -> io::Result<()> {
+	const FILE_EXTENSION: &'static str = "c";
+
+	fn codegen(
+		ast_nodes: impl Iterator<Item = ast::Node>,
+		writer: Box<dyn io::Write>,
+		_debug: bool,
+	) -> io::Result<()> {
 		let mut this = Self { writer, indent: 0 };
 
 		// Prelude
