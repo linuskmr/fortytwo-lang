@@ -114,14 +114,27 @@ impl<'ctx> Emitter<'ctx> {
 	}
 }
 
-/// The LLVM passes that run over the generated module, in the syntax of `opt -passes=...`.
+/// The LLVM passes that run over the generated module, in this order, in the syntax of `opt -passes=...`. They are all
+/// function passes, which run on each function of the module.
 ///
-/// `mem2reg` turns the stack slots of variables into registers (SSA values with phi nodes), where possible.
-const PASSES: &str = "mem2reg";
+/// - `mem2reg` turns the stack slots of variables into registers (SSA values with phi nodes), where possible. It comes
+///   first, because the other passes optimize registers much better than loads and stores.
+/// - `instcombine` does simple "peephole" optimizations: it folds constants and replaces instructions by cheaper ones,
+///   e.g. `x + 0` by `x` and `x * 2` by `x << 1`.
+/// - `reassociate` reorders associative expressions so that constants end up together, e.g. `(1 + x) + 2` becomes
+///   `x + 3`, and other passes can fold them.
+/// - `gvn` (global value numbering) eliminates common subexpressions: a value computed twice is computed once and
+///   reused. It also removes redundant loads.
+/// - `simplifycfg` simplifies the control flow graph: it deletes unreachable blocks, merges a block into its only
+///   predecessor and removes blocks that only branch elsewhere.
+const PASSES: &str = "mem2reg,instcombine,reassociate,gvn,simplifycfg";
 
 impl Emitter<'_> {
 	/// Runs [`PASSES`] over the module. The passes need a target machine, which is that of the host. Its triple and
 	/// data layout are also set on the module, so that the IR describes the machine it was generated for.
+	///
+	/// LLVM's `PassBuilder` parses the pass pipeline and registers the analyses that the passes use (e.g. the
+	/// dominator tree for `gvn`) with the analysis managers for loops, functions, call graphs and the module.
 	#[tracing::instrument(level = "debug", skip(self))]
 	fn run_passes(&self) -> Result<()> {
 		Target::initialize_native(&InitializationConfig::default()).map_err(Error::TargetMachine)?;
