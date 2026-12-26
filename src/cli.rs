@@ -37,9 +37,9 @@ pub struct CompileOptions {
 	/// The code generator to compile with.
 	#[clap(long, value_enum, default_value_t = Backend::C)]
 	pub backend: Backend,
-	/// Keep the files generated while compiling (intermediate code, object file) in a directory in the temp dir and
-	/// print its location to stderr. Without this option, the directory is kept only if compiling to an executable
-	/// fails. Also asks the backend to include debug info in the generated code (not implemented yet).
+	/// Keep the generated files (intermediate code, object file) and print the directory in the temp dir they are in.
+	/// Without this option, they are deleted after a successful compile, and kept and printed only if compiling fails.
+	/// Also asks the backend to include debug info in the generated code (not implemented yet).
 	#[clap(long)]
 	pub debug: bool,
 }
