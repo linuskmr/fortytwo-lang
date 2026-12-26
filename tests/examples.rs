@@ -1,8 +1,11 @@
-//! Runs every `.ftl` program in `examples/` through the compiler binary as its own test.
+//! Runs every `.ftl` program in `examples/` through the compiler binary as its own test, once for each backend in
+//! [`BACKENDS`].
 //!
 //! The expected result is given by directive comments (`#@expect:<key>=<value>`), see `tests/README.md`.
 //!
 //! Run a single program with `cargo test --test examples -- <name>`, e.g. `cargo test --test examples -- strings`.
+//! The backend is the test's kind, e.g. `[llvm]`, which the filter matches as well: `-- llvm` runs the tests of the
+//! LLVM backend.
 
 use std::{
 	fs,
@@ -17,9 +20,12 @@ fn main() {
 	let args = Arguments::from_args();
 	let trials = discover_programs()
 		.into_iter()
-		.map(|path| {
-			let name = path.to_string_lossy().into_owned();
-			Trial::test(name, move || run_program(&path))
+		.flat_map(|path| {
+			BACKENDS.iter().map(move |&backend| {
+				let name = path.to_string_lossy().into_owned();
+				let path = path.clone();
+				Trial::test(name, move || run_program(&path, backend)).with_kind(backend)
+			})
 		})
 		.collect();
 	libtest_mimic::run(&args, trials).exit();
@@ -37,6 +43,13 @@ fn discover_programs() -> Vec<PathBuf> {
 	programs.sort();
 	programs
 }
+
+/// The backends that every program is compiled with, as the values of `fortytwolang run --backend`. The LLVM backend
+/// is only there if fortytwolang is built with the `llvm` feature, i.e. with `cargo test --features llvm`.
+#[cfg(feature = "llvm")]
+const BACKENDS: &[&str] = &["c", "llvm"];
+#[cfg(not(feature = "llvm"))]
+const BACKENDS: &[&str] = &["c"];
 
 /// Prefix of a directive comment, e.g. `#@expect:exit-code=42`.
 const DIRECTIVE_PREFIX: &str = "#@";
@@ -93,20 +106,25 @@ impl FromStr for Expectation {
 	}
 }
 
-fn run_program(source_path: &Path) -> Result<(), Failed> {
+/// Compiles and runs the program at `source_path` with the `backend` and checks the result against its directives.
+fn run_program(source_path: &Path, backend: &str) -> Result<(), Failed> {
 	let source = fs::read_to_string(source_path).map_err(|err| format!("reading {:?}: {}", source_path, err))?;
 	let expectation: Expectation = source.parse()?;
 
 	// The compiler writes the executable next to the source, so work on a copy in a directory of its own. This keeps
-	// `examples/` clean and lets tests run in parallel.
+	// `examples/` clean and lets tests run in parallel, also those of the same program with different backends.
 	let file_name = source_path.file_name().unwrap();
-	let work_dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("examples").join(source_path.file_stem().unwrap());
+	let work_dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+		.join("examples")
+		.join(source_path.file_stem().unwrap())
+		.join(backend);
 	fs::create_dir_all(&work_dir).map_err(|err| format!("creating {:?}: {}", work_dir, err))?;
 	let program_path = work_dir.join(file_name);
 	fs::write(&program_path, &source).map_err(|err| format!("writing {:?}: {}", program_path, err))?;
 
 	let output = Command::new(env!("CARGO_BIN_EXE_fortytwolang"))
 		.arg("run")
+		.args(["--backend", backend])
 		.arg(&program_path)
 		.output()
 		.map_err(|err| format!("launching fortytwolang: {}", err))?;
