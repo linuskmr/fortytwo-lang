@@ -80,6 +80,7 @@ type Result<T> = std::result::Result<T, Error>;
 impl super::Emitter for Emitter<'_> {
 	const FILE_EXTENSION: &'static str = "ll";
 
+	#[tracing::instrument(level = "debug", skip_all)]
 	fn codegen(
 		ast_nodes: impl Iterator<Item = ast::Node>,
 		mut writer: Box<dyn io::Write>,
@@ -121,6 +122,7 @@ const PASSES: &str = "mem2reg";
 impl Emitter<'_> {
 	/// Runs [`PASSES`] over the module. The passes need a target machine, which is that of the host. Its triple and
 	/// data layout are also set on the module, so that the IR describes the machine it was generated for.
+	#[tracing::instrument(level = "debug", skip(self))]
 	fn run_passes(&self) -> Result<()> {
 		Target::initialize_native(&InitializationConfig::default()).map_err(Error::TargetMachine)?;
 		let triple = TargetMachine::get_default_triple();

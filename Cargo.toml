@@ -10,6 +10,8 @@ authors = ["linuskmr <linuskmr.dev@gmail.com>"]
 anyhow = "1.0.95"
 clap = { version = "4.5.23", features = ["derive"] }
 inkwell = { version = "0.11.0", features = ["llvm21-1-force-dynamic"], optional = true }
+object = { version = "0.41.1", default-features = false, features = ["read_core", "elf", "macho", "std"] }
+sha2 = "0.11.3"
 thiserror = "2.0.9"
 tracing = "0.1.41"
 tracing-subscriber = { version = "0.3.19", features = ["env-filter"] }
