@@ -148,8 +148,9 @@ impl Emitter {
 	}
 
 	fn binary_expression(&mut self, binary_expression: ast::expression::BinaryExpression) -> io::Result<()> {
-		self.expression(*binary_expression.lhs)?;
-		let operator = match *binary_expression.operator {
+		let parent = binary_expression.operator.value.clone();
+		self.operand(*binary_expression.lhs, &parent, false)?;
+		let operator = match parent {
 			ast::expression::BinaryOperator::Add => "+",
 			ast::expression::BinaryOperator::Subtract => "-",
 			ast::expression::BinaryOperator::Multiply => "*",
@@ -162,8 +163,28 @@ impl Emitter {
 			BinaryOperator::NotEqual => "=/=",
 		};
 		write!(self.writer, " {} ", operator)?;
-		self.expression(*binary_expression.rhs)?;
+		self.operand(*binary_expression.rhs, &parent, true)?;
 		Ok(())
+	}
+
+	/// Generates an operand of a binary expression with the operator `parent`. An operand that is a binary expression
+	/// itself is put in parentheses only where the precedence rules would group it differently: if its operator binds
+	/// weaker than `parent`, or, as the rhs, equally strong, because operators are left-associative (`a - (b - c)`).
+	fn operand(&mut self, operand: ast::Expression, parent: &BinaryOperator, is_rhs: bool) -> io::Result<()> {
+		let needs_parentheses = match &operand {
+			Expression::BinaryExpression(binary_expression) => {
+				let precedence = binary_expression.operator.precedence();
+				precedence < parent.precedence() || (is_rhs && precedence == parent.precedence())
+			},
+			_ => false,
+		};
+		if needs_parentheses {
+			write!(self.writer, "(")?;
+			self.expression(operand)?;
+			write!(self.writer, ")")
+		} else {
+			self.expression(operand)
+		}
 	}
 
 	fn function_call(&mut self, function_call: ast::expression::FunctionCall) -> io::Result<()> {

@@ -145,7 +145,7 @@ impl Emitter {
 	}
 
 	fn binary_expression(&mut self, binary_expression: ast::expression::BinaryExpression) -> io::Result<()> {
-		self.expression(*binary_expression.lhs)?;
+		self.operand(*binary_expression.lhs)?;
 		let operator = match *binary_expression.operator {
 			ast::expression::BinaryOperator::Add => "+",
 			ast::expression::BinaryOperator::Subtract => "-",
@@ -159,8 +159,20 @@ impl Emitter {
 			BinaryOperator::NotEqual => "!=",
 		};
 		write!(self.writer, " {} ", operator)?;
-		self.expression(*binary_expression.rhs)?;
+		self.operand(*binary_expression.rhs)?;
 		Ok(())
+	}
+
+	/// Generates an operand of a binary expression. An operand that is a binary expression itself is put in
+	/// parentheses, so that the grouping of the AST is kept, whatever C's precedence rules are.
+	fn operand(&mut self, operand: ast::Expression) -> io::Result<()> {
+		if let Expression::BinaryExpression(_) = operand {
+			write!(self.writer, "(")?;
+			self.expression(operand)?;
+			write!(self.writer, ")")
+		} else {
+			self.expression(operand)
+		}
 	}
 
 	fn function_call(&mut self, function_call: ast::expression::FunctionCall) -> io::Result<()> {

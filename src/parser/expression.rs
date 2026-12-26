@@ -4,7 +4,7 @@ use super::Result;
 use crate::{
 	ast,
 	ast::{
-		expression::{BinaryOperator, NumberKind},
+		expression::NumberKind,
 		Expression,
 	},
 	parser::{function::parse_function_call, helper, helper::parse_operator, Error},
@@ -77,47 +77,48 @@ pub fn parse_parentheses(tokens: &mut Peekable<impl Iterator<Item = Token>>) -> 
 	Ok(expression)
 }
 
+/// Parses an expression with binary operators, e.g. `a + b * c`, respecting the operators'
+/// [precedence](ast::expression::BinaryOperator::precedence). The expression ends at the first token after an operand
+/// that is not an operator.
 pub(crate) fn parse_binary_expression(
 	tokens: &mut Peekable<impl Iterator<Item = Token>>,
 ) -> Result<ast::expression::Expression> {
 	let lhs = parse_primary_expression(tokens)?;
-	parse_binary_expression_rhs(lhs, None, tokens)
+	parse_binary_expression_rhs(lhs, 0, tokens)
 }
 
+/// Parses the operators and operands that follow `lhs`, as long as the operators have at least `min_precedence`
+/// (precedence climbing). Returns `lhs` combined with them.
 fn parse_binary_expression_rhs(
-	lhs: Expression,
-	min_operator: Option<&BinaryOperator>,
+	mut lhs: Expression,
+	min_precedence: u8,
 	tokens: &mut Peekable<impl Iterator<Item = Token>>,
 ) -> Result<ast::expression::Expression> {
-	let mut lhs: ast::Expression = lhs;
 	loop {
-		// Read the operator after lhs and before rhs
-		let operator = match parse_operator(tokens.peek().cloned()) {
-			// Found an operator
-			Ok(operator) => operator,
-			// No operator found
-			Err(_) => return Ok(lhs),
+		// Read the operator after lhs. Without one, or with one that binds weaker than allowed here, lhs is complete.
+		let Ok(operator) = parse_operator(tokens.peek().cloned()) else {
+			return Ok(lhs);
 		};
-		// Consume operator
-		tokens.next();
+		if operator.precedence() < min_precedence {
+			return Ok(lhs);
+		}
+		tokens.next(); // Consume the operator
 
-		// Parse the primary expression after the operator as rhs
 		let mut rhs = parse_primary_expression(tokens)?;
 
-		// Inspect the next operator after rhs. If it has a higher precedence than the current operator,
-		// let rhs be the result of a recursive call to parse_binary_expression_rhs with rhs as lhs.
+		// If the next operator binds stronger than this one, rhs is its lhs: e.g. in `a + b * c`, rhs becomes `b * c`.
+		// The recursion takes all operators that bind stronger than this one, so that an operator with the same
+		// precedence is left for this loop, which makes it left-associative.
 		if let Ok(next_operator) = parse_operator(tokens.peek().cloned()) {
-			if next_operator > operator {
-				rhs = parse_binary_expression_rhs(rhs, Some(&next_operator), tokens)?;
+			if next_operator.precedence() > operator.precedence() {
+				rhs = parse_binary_expression_rhs(rhs, operator.precedence() + 1, tokens)?;
 			}
 		}
 
-		// Merge lhs and rhs into a new lhs
 		lhs = ast::Expression::BinaryExpression(ast::expression::BinaryExpression {
 			lhs: Box::new(lhs),
 			rhs: Box::new(rhs),
 			operator,
 		});
 	}
-	Ok(lhs)
 }
