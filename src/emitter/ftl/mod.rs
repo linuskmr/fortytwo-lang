@@ -156,7 +156,7 @@ impl Emitter {
 			ast::expression::BinaryOperator::Divide => "/",
 			BinaryOperator::Less => "<",
 			BinaryOperator::Greater => ">",
-			BinaryOperator::Equal => "==",
+			BinaryOperator::Equal => "=",
 			BinaryOperator::NotEqual => "=/=",
 		};
 		write!(self.writer, " {} ", operator)?;
