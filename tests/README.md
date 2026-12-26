@@ -4,22 +4,27 @@
 
 ## FTL program tests
 
-[`examples.rs`](examples.rs) turns every `.ftl` file in `examples/` into its own test, named after the file:
+[`examples.rs`](examples.rs) turns every `.ftl` file in `examples/` into a test per backend, named after the file,
+with the backend as its kind:
 
 ```
-test error_missing_operand ... ok
-test exit_code_arithmetic  ... ok
+test [c]    /…/examples/exit_code_arithmetic.ftl ... ok
+test [llvm] /…/examples/exit_code_arithmetic.ftl ... ok
 ```
 
-Run a single one with `cargo test --test examples -- <name>`. A new `.ftl` file in `examples/` becomes a test with no
-further registration.
+The C backend is always tested. The LLVM backend is tested only with `cargo test --features llvm`, because the compiler
+has it only with that feature.
+
+Run a single program with `cargo test --test examples -- <name>`. The filter also matches the backend: `-- llvm` runs
+only the LLVM tests. A new `.ftl` file in `examples/` becomes a test with no further registration.
 
 For each program, the runner:
 
 1. Reads the expected result from the program's `#@` directives.
-2. Copies the program to `target/tmp/examples/<name>/`, so build output stays out of `examples/` and tests run in
-   parallel.
-3. Runs `fortytwolang run` on the copy and compares exit code, stdout and stderr with the directives.
+2. Copies the program to `target/tmp/examples/<name>/<backend>/`, so build output stays out of `examples/` and tests
+   run in parallel.
+3. Runs `fortytwolang run --backend <backend>` on the copy and compares exit code, stdout and stderr with the
+   directives.
 
 ## Directives
 
