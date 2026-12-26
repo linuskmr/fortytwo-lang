@@ -24,6 +24,10 @@ llvm = ["dep:inkwell"]
 
 [dev-dependencies]
 libtest-mimic = "0.8.2"
+# Turns on the `llvm` feature for `cargo test`, so that the example programs are also tested with the LLVM backend
+# (see `tests/examples.rs`). The feature resolver unifies dev-dependency features only when tests are built, so
+# `cargo build` still does not need LLVM.
+fortytwolang = { path = ".", features = ["llvm"] }
 
 # Runs every program in `examples/` as its own test, see `tests/examples.rs`
 [[test]]

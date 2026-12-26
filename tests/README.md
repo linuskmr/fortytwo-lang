@@ -12,8 +12,8 @@ test [c]    /…/examples/exit_code_arithmetic.ftl ... ok
 test [llvm] /…/examples/exit_code_arithmetic.ftl ... ok
 ```
 
-The C backend is always tested. The LLVM backend is tested only with `cargo test --features llvm`, because the compiler
-has it only with that feature.
+`cargo test` tests both backends: it turns on the `llvm` feature, through the dev-dependency on fortytwolang itself in
+`Cargo.toml`, so it needs the LLVM 21 development files. `cargo build` does not.
 
 Run a single program with `cargo test --test examples -- <name>`. The filter also matches the backend: `-- llvm` runs
 only the LLVM tests. A new `.ftl` file in `examples/` becomes a test with no further registration.

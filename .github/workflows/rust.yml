@@ -21,6 +21,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v2
+    # `cargo test` turns on the `llvm` feature (see `Cargo.toml`), which needs the LLVM 21 development files to build,
+    # and the LLVM backend compiles the generated IR with `clang`. Both are put first on the PATH, so that `llvm-config`
+    # and `clang` are those of LLVM 21.
+    - name: Install LLVM 21
+      run: |
+        wget -qO- https://apt.llvm.org/llvm.sh | sudo bash -s -- 21
+        sudo apt-get install -y llvm-21-dev
+        echo /usr/lib/llvm-21/bin >> "$GITHUB_PATH"
     - name: Test
       run: cargo test --verbose
 

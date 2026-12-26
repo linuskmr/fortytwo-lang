@@ -45,7 +45,8 @@ fn discover_programs() -> Vec<PathBuf> {
 }
 
 /// The backends that every program is compiled with, as the values of `fortytwolang run --backend`. The LLVM backend
-/// is only there if fortytwolang is built with the `llvm` feature, i.e. with `cargo test --features llvm`.
+/// is only there if fortytwolang is built with the `llvm` feature. `cargo test` turns it on, through the
+/// dev-dependency on fortytwolang itself in `Cargo.toml`.
 #[cfg(feature = "llvm")]
 const BACKENDS: &[&str] = &["c", "llvm"];
 #[cfg(not(feature = "llvm"))]
