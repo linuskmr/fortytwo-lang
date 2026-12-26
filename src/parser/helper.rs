@@ -97,7 +97,7 @@ pub(crate) fn parse_while(token: Option<Token>) -> Result<()> {
 }
 
 /// The tokens [`parse_operator`] accepts.
-const OPERATORS: [TokenKind; 8] = [
+const OPERATORS: [TokenKind; 10] = [
 	TokenKind::Plus,
 	TokenKind::Minus,
 	TokenKind::Star,
@@ -106,6 +106,8 @@ const OPERATORS: [TokenKind; 8] = [
 	TokenKind::NotEqual,
 	TokenKind::Less,
 	TokenKind::Greater,
+	TokenKind::LessEqual,
+	TokenKind::GreaterEqual,
 ];
 
 pub(crate) fn parse_operator(token: Option<Token>) -> Result<PositionContainer<BinaryOperator>> {
@@ -120,9 +122,9 @@ pub(crate) fn parse_operator(token: Option<Token>) -> Result<PositionContainer<B
 				TokenKind::Equal => BinaryOperator::Equal,
 				TokenKind::NotEqual => BinaryOperator::NotEqual,
 				TokenKind::Less => BinaryOperator::Less,
-				// TokenKind::LessEqual => BinaryOperator::LessEqual,
+				TokenKind::LessEqual => BinaryOperator::LessEqual,
 				TokenKind::Greater => BinaryOperator::Greater,
-				// TokenKind::GreaterEqual => BinaryOperator::GreaterEqual,
+				TokenKind::GreaterEqual => BinaryOperator::GreaterEqual,
 				_ => return Err(Error { expected: OPERATORS.to_vec(), found: Some(token) }),
 			},
 		}),

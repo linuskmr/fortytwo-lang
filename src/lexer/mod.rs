@@ -176,7 +176,9 @@ where
 			')' => Ok(Token::new(TokenKind::ClosingParentheses, position)),
 			'{' => Ok(Token::new(TokenKind::OpeningCurlyBraces, position)),
 			'}' => Ok(Token::new(TokenKind::ClosingCurlyBraces, position)),
+			'<' if self.next_if_equal() => Ok(Token::new(TokenKind::LessEqual, position)),
 			'<' => Ok(Token::new(TokenKind::Less, position)),
+			'>' if self.next_if_equal() => Ok(Token::new(TokenKind::GreaterEqual, position)),
 			'>' => Ok(Token::new(TokenKind::Greater, position)),
 			'.' => Ok(Token::new(TokenKind::Dot, position)),
 			':' => Ok(Token::new(TokenKind::Colon, position)),
@@ -200,6 +202,11 @@ where
 			},
 			_ => Err(Error::IllegalSymbol(Some(symbol))),
 		}
+	}
+
+	/// Consumes the next symbol if it is a `=`, to read a two-symbol operator like `<=`. Returns whether it did.
+	fn next_if_equal(&mut self) -> bool {
+		self.symbols.next_if(|symbol| **symbol == '=').is_some()
 	}
 
 	/// Reads a comment and returns its content.
@@ -275,7 +282,7 @@ fn is_comment(letter: char) -> bool {
 
 /// Checks whether `letter` is a special character like `+`, `-`, `=`, `*`.
 fn is_special_char(letter: char) -> bool {
-	['+', '-', '=', '<', '*', '(', ')', '{', '}', '.', ':', ',', '/', ';', '[', ']'].contains(&letter)
+	['+', '-', '=', '<', '>', '*', '(', ')', '{', '}', '.', ':', ',', '/', ';', '[', ']'].contains(&letter)
 }
 
 impl<T> Iterator for Lexer<T>

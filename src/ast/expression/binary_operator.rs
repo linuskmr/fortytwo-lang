@@ -9,6 +9,10 @@ pub enum BinaryOperator {
 	Less,
 	/// Comparison if lhs is bigger/greater than rhs (`>`).
 	Greater,
+	/// Comparison if lhs is smaller/less than or equal to rhs (`<=`).
+	LessEqual,
+	/// Comparison if lhs is bigger/greater than or equal to rhs (`>=`).
+	GreaterEqual,
 	/// Addition (`+`).
 	Add,
 	/// Subtraction (`-`).
@@ -29,6 +33,8 @@ impl PartialOrd for BinaryOperator {
 		let mut precedence = HashMap::new();
 		precedence.insert(BinaryOperator::Less, 10);
 		precedence.insert(BinaryOperator::Greater, 10);
+		precedence.insert(BinaryOperator::LessEqual, 10);
+		precedence.insert(BinaryOperator::GreaterEqual, 10);
 		precedence.insert(BinaryOperator::Add, 20);
 		precedence.insert(BinaryOperator::Subtract, 20);
 		precedence.insert(BinaryOperator::Multiply, 30);

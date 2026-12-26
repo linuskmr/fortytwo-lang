@@ -34,6 +34,10 @@ pub enum TokenKind {
 	Less,
 	/// `>`
 	Greater,
+	/// `<=`
+	LessEqual,
+	/// `>=`
+	GreaterEqual,
 	/// `(`
 	OpeningParentheses,
 	/// `)`

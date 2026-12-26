@@ -527,6 +527,8 @@ impl<'ctx> Emitter<'ctx> {
 			BinaryOperator::Divide => self.builder.build_int_signed_div(lhs, rhs, "divtmp")?,
 			BinaryOperator::Less => self.int_compare(IntPredicate::SLT, lhs, rhs)?,
 			BinaryOperator::Greater => self.int_compare(IntPredicate::SGT, lhs, rhs)?,
+			BinaryOperator::LessEqual => self.int_compare(IntPredicate::SLE, lhs, rhs)?,
+			BinaryOperator::GreaterEqual => self.int_compare(IntPredicate::SGE, lhs, rhs)?,
 			BinaryOperator::Equal => self.int_compare(IntPredicate::EQ, lhs, rhs)?,
 			BinaryOperator::NotEqual => self.int_compare(IntPredicate::NE, lhs, rhs)?,
 		};
@@ -557,6 +559,8 @@ impl<'ctx> Emitter<'ctx> {
 			BinaryOperator::Divide => self.builder.build_float_div(lhs, rhs, "divtmp")?,
 			BinaryOperator::Less => self.float_compare(FloatPredicate::ULT, lhs, rhs)?,
 			BinaryOperator::Greater => self.float_compare(FloatPredicate::UGT, lhs, rhs)?,
+			BinaryOperator::LessEqual => self.float_compare(FloatPredicate::ULE, lhs, rhs)?,
+			BinaryOperator::GreaterEqual => self.float_compare(FloatPredicate::UGE, lhs, rhs)?,
 			BinaryOperator::Equal => self.float_compare(FloatPredicate::UEQ, lhs, rhs)?,
 			BinaryOperator::NotEqual => self.float_compare(FloatPredicate::UNE, lhs, rhs)?,
 		};
