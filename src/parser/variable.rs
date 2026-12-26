@@ -16,7 +16,7 @@ pub fn parse_variable_declaration(
 	helper::parse_colon(tokens.next())?;
 	let data_type = variable::parse_data_type(tokens)?;
 	helper::parse_equal(tokens.next())?;
-	let value = expression::parse_primary_expression(tokens)?;
+	let value = expression::parse_binary_expression(tokens)?;
 	Ok(ast::statement::VariableDeclaration { name, data_type, value })
 }
 

@@ -1,4 +1,4 @@
-use std::{cmp::Ordering, collections::HashMap};
+use std::cmp::Ordering;
 
 // TODO: Implement Copy for BinaryOperator? See parser::Parser::parse_binary_operation_rhs() at `If the next binary
 //  operator binds stronger with rhs than with current, let it go with rhs`
@@ -25,23 +25,25 @@ pub enum BinaryOperator {
 	NotEqual,
 }
 
+impl BinaryOperator {
+	/// How strongly the operator binds its operands. An operator with a higher precedence binds stronger, e.g. `*`
+	/// binds stronger than `+`, so `a + b * c` is `a + (b * c)`. Operators with the same precedence are
+	/// left-associative: `a - b - c` is `(a - b) - c`.
+	pub fn precedence(&self) -> u8 {
+		match self {
+			BinaryOperator::Equal | BinaryOperator::NotEqual => 5,
+			BinaryOperator::Less | BinaryOperator::Greater | BinaryOperator::LessEqual | BinaryOperator::GreaterEqual => {
+				10
+			},
+			BinaryOperator::Add | BinaryOperator::Subtract => 20,
+			BinaryOperator::Multiply | BinaryOperator::Divide => 30,
+		}
+	}
+}
+
+/// Compares the [precedence](BinaryOperator::precedence) of operators.
 impl PartialOrd for BinaryOperator {
 	fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-		// Precedence is a number indicating which precedence a token has over others. A higher precedence means that
-		// this BinaryOperator is preferred over others with less precedence.
-		// TODO: Use a 'lazy_static HashMap' or 'phf map' here
-		let mut precedence = HashMap::new();
-		precedence.insert(BinaryOperator::Less, 10);
-		precedence.insert(BinaryOperator::Greater, 10);
-		precedence.insert(BinaryOperator::LessEqual, 10);
-		precedence.insert(BinaryOperator::GreaterEqual, 10);
-		precedence.insert(BinaryOperator::Add, 20);
-		precedence.insert(BinaryOperator::Subtract, 20);
-		precedence.insert(BinaryOperator::Multiply, 30);
-		precedence.insert(BinaryOperator::Divide, 30);
-		precedence.insert(BinaryOperator::Equal, 5);
-		precedence.insert(BinaryOperator::NotEqual, 5);
-
-		precedence[self].partial_cmp(&precedence[other])
+		self.precedence().partial_cmp(&other.precedence())
 	}
 }

@@ -4,7 +4,7 @@ use super::Result;
 use crate::{
 	ast,
 	ast::Expression,
-	parser::{block::parse_block, expression::parse_primary_expression, helper, variable},
+	parser::{block::parse_block, expression::parse_binary_expression, helper, variable},
 	source::PositionContainer,
 	token::{Token, TokenKind},
 };
@@ -98,7 +98,7 @@ fn parse_function_parameters(tokens: &mut Peekable<impl Iterator<Item = Token>>)
 
 	// Collect all parameters until closing parentheses
 	loop {
-		let parameter = parse_primary_expression(tokens)?;
+		let parameter = parse_binary_expression(tokens)?;
 		parameters.push(parameter);
 		match tokens.peek() {
 			Some(Token { value: TokenKind::Comma, .. }) => {
